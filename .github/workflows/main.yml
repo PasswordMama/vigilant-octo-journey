@@ -1,0 +1,43 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract the zip
+        run: |
+          ZIP=$(ls *.zip | head -n 1)
+          echo "Using $ZIP"
+          mkdir project
+          unzip -q "$ZIP" -d project
+          # if the zip had a single top-level folder, step into it
+          if [ ! -f project/build.gradle ]; then
+            DIR=$(dirname "$(find project -name build.gradle | head -n 1)")
+            mv "$DIR" project_src && rm -rf project && mv project_src project
+          fi
+          ls project
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.2.0
+
+      - name: Build
+        working-directory: project
+        run: gradle build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cleancursor-jar
+          path: |
+            project/build/libs/*.jar
+            !project/build/libs/*-sources.jar
